@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out source code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -29,18 +29,30 @@ jobs:
         with:
           gradle-version: '9.2.1'
 
+      - name: Check source ZIP
+        run: |
+          ls -lh OreVisionX-source.zip
+          unzip -l OreVisionX-source.zip
+
+      - name: Extract source
+        run: |
+          mkdir -p extracted
+          unzip -q OreVisionX-source.zip -d extracted
+          echo "Extracted files:"
+          find extracted -maxdepth 6 -type f | sort
+
       - name: Find Gradle project
         run: |
-          PROJECT_FILE=$(find . -type f -name settings.gradle -not -path '*/build/*' -print -quit)
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: settings.gradle was not found."
-            echo "Repository contents:"
-            find . -maxdepth 4 -type f | sort
+          FILE=$(find extracted -type f -name settings.gradle -print -quit)
+
+          if [ -z "$FILE" ]; then
+            echo "ERROR: settings.gradle not found inside ZIP."
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+
+          PROJECT_DIR=$(dirname "$FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
+          echo "Gradle project found: $PROJECT_DIR"
 
       - name: Build mod
         run: gradle -p "$PROJECT_DIR" build
@@ -48,9 +60,14 @@ jobs:
       - name: Prepare JAR
         run: |
           mkdir -p dist
-          find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' -exec cp {} dist/ \;
+          find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f \
+            -name '*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-dev.jar' \
+            -exec cp {} dist/ \;
+
           if [ -z "$(ls -A dist)" ]; then
-            echo "ERROR: No installable JAR was produced."
+            echo "ERROR: No installable JAR produced."
             exit 1
           fi
 
