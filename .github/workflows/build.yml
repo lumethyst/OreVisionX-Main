@@ -39,7 +39,7 @@ jobs:
           mkdir -p extracted
           unzip -q OreVisionX-source.zip -d extracted
           echo "Extracted files:"
-          find extracted -maxdepth 6 -type f | sort
+          find extracted -maxdepth 8 -type f | sort
 
       - name: Find Gradle project
         run: |
@@ -54,13 +54,31 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Gradle project found: $PROJECT_DIR"
 
+      - name: Fix Fabric Loom repository configuration
+        run: |
+          SETTINGS="$PROJECT_DIR/settings.gradle"
+
+          echo "Original settings.gradle:"
+          cat "$SETTINGS"
+
+          sed -i \
+            -e 's/RepositoriesMode.PREFER_SETTINGS/RepositoriesMode.PREFER_PROJECT/g' \
+            -e 's/RepositoriesMode.FAIL_ON_PROJECT_REPOS/RepositoriesMode.PREFER_PROJECT/g' \
+            "$SETTINGS"
+
+          echo "Updated settings.gradle:"
+          cat "$SETTINGS"
+
       - name: Build mod
         run: gradle -p "$PROJECT_DIR" build
 
       - name: Prepare JAR
         run: |
           mkdir -p dist
-          find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f \
+
+          find "$PROJECT_DIR/build/libs" \
+            -maxdepth 1 \
+            -type f \
             -name '*.jar' \
             ! -name '*-sources.jar' \
             ! -name '*-dev.jar' \
@@ -70,6 +88,9 @@ jobs:
             echo "ERROR: No installable JAR produced."
             exit 1
           fi
+
+          echo "Generated JAR files:"
+          ls -lh dist/
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
