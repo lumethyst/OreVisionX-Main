@@ -32,20 +32,9 @@ jobs:
       - name: Extract source project
         run: |
           mkdir -p extracted
-
-          if [ ! -f "OreVisionX-source.zip" ]; then
-            echo "ERROR: OreVisionX-source.zip was not found."
-            echo "Repository contents:"
-            find . -maxdepth 3 -type f
-            exit 1
-          fi
-
           unzip -q OreVisionX-source.zip -d extracted
 
-          echo "Extracted files:"
-          find extracted -maxdepth 4 -type f
-
-      - name: Locate Gradle project
+      - name: Locate project
         id: project
         run: |
           PROJECT_FILE=$(find extracted -type f \
@@ -54,34 +43,40 @@ jobs:
             -print -quit)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: build.gradle was not found."
+            echo "ERROR: build.gradle not found."
             find extracted -maxdepth 5 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
-          echo "Project directory: $PROJECT_DIR"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Found project: $PROJECT_DIR"
 
-      - name: Build Minecraft mod
+      - name: Fix Fabric Loom repository configuration
         run: |
-          gradle -p "${{ steps.project.outputs.project_dir }}" clean build
+          SETTINGS="${{ steps.project.outputs.project_dir }}/settings.gradle"
 
-      - name: Find and prepare installable JAR
-        run: |
-          PROJECT_DIR="${{ steps.project.outputs.project_dir }}"
-          BUILD_DIR="$PROJECT_DIR/build/libs"
-
-          echo "Checking build output: $BUILD_DIR"
-
-          if [ ! -d "$BUILD_DIR" ]; then
-            echo "ERROR: Gradle build/libs directory was not created."
+          if [ ! -f "$SETTINGS" ]; then
+            echo "ERROR: settings.gradle not found at $SETTINGS"
             exit 1
           fi
 
-          echo "Available build files:"
-          find "$BUILD_DIR" -maxdepth 1 -type f -print
+          sed -i -E \
+            's/RepositoriesMode\.(PREFER_SETTINGS|FAIL_ON_PROJECT_REPOS)/RepositoriesMode.PREFER_PROJECT/g' \
+            "$SETTINGS"
+
+          echo "Updated settings.gradle:"
+          cat "$SETTINGS"
+
+      - name: Build mod
+        run: |
+          gradle -p "${{ steps.project.outputs.project_dir }}" clean build
+
+      - name: Prepare installable JAR
+        run: |
+          BUILD_DIR="${{ steps.project.outputs.project_dir }}/build/libs"
+
+          mkdir -p dist
 
           JAR_FILE=$(find "$BUILD_DIR" -maxdepth 1 -type f \
             -name '*.jar' \
@@ -90,17 +85,16 @@ jobs:
             -print -quit)
 
           if [ -z "$JAR_FILE" ]; then
-            echo "ERROR: No installable mod JAR was produced."
+            echo "ERROR: No installable JAR was produced."
+            echo "Build directory contents:"
+            find "$BUILD_DIR" -maxdepth 1 -type f
             exit 1
           fi
 
-          mkdir -p dist
           cp "$JAR_FILE" dist/OreVisionX-1.21.11.jar
-
-          echo "Installable JAR prepared:"
           ls -lh dist/
 
-      - name: Upload installable JAR
+      - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
           name: OreVisionX-1.21.11
