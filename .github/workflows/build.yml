@@ -34,7 +34,7 @@ jobs:
           mkdir -p extracted
           unzip -q OreVisionX-source.zip -d extracted
 
-      - name: Locate project
+      - name: Locate Gradle project
         id: project
         run: |
           PROJECT_FILE=$(find extracted -type f \
@@ -44,57 +44,51 @@ jobs:
 
           if [ -z "$PROJECT_FILE" ]; then
             echo "ERROR: build.gradle not found."
-            find extracted -maxdepth 5 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Found project: $PROJECT_DIR"
+          echo "Found: $PROJECT_DIR"
 
-      - name: Fix Fabric Loom repository configuration
+      - name: Fix Loom repository configuration
         run: |
           SETTINGS="${{ steps.project.outputs.project_dir }}/settings.gradle"
-
-          if [ ! -f "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found at $SETTINGS"
-            exit 1
-          fi
 
           sed -i -E \
             's/RepositoriesMode\.(PREFER_SETTINGS|FAIL_ON_PROJECT_REPOS)/RepositoriesMode.PREFER_PROJECT/g' \
             "$SETTINGS"
 
-          echo "Updated settings.gradle:"
           cat "$SETTINGS"
 
       - name: Build mod
         run: |
           gradle -p "${{ steps.project.outputs.project_dir }}" clean build
 
-      - name: Prepare installable JAR
+      - name: Prepare JAR
         run: |
           BUILD_DIR="${{ steps.project.outputs.project_dir }}/build/libs"
 
-          mkdir -p dist
+          echo "Build output:"
+          ls -lh "$BUILD_DIR"
 
           JAR_FILE=$(find "$BUILD_DIR" -maxdepth 1 -type f \
             -name '*.jar' \
             ! -name '*-sources.jar' \
-            ! -name '*-dev.jar' \
             -print -quit)
 
           if [ -z "$JAR_FILE" ]; then
-            echo "ERROR: No installable JAR was produced."
-            echo "Build directory contents:"
-            find "$BUILD_DIR" -maxdepth 1 -type f
+            echo "ERROR: No compiled JAR found."
             exit 1
           fi
 
+          mkdir -p dist
           cp "$JAR_FILE" dist/OreVisionX-1.21.11.jar
+
+          echo "Prepared:"
           ls -lh dist/
 
-      - name: Upload JAR artifact
+      - name: Upload installable JAR
         uses: actions/upload-artifact@v4
         with:
           name: OreVisionX-1.21.11
