@@ -1,4 +1,4 @@
-
+```yaml
 name: Build OreVisionX
 
 on:
@@ -83,7 +83,8 @@ jobs:
           fi
 
           mkdir -p dist
-          cp "$JAR_FILE" dist/OreVisionX-1.21.11.jar
+          JAR_NAME=$(basename "$JAR_FILE")
+          cp "$JAR_FILE" "dist/$JAR_NAME"
 
           echo "Prepared:"
           ls -lh dist/
@@ -91,6 +92,7 @@ jobs:
       - name: Upload installable JAR
         uses: actions/upload-artifact@v4
         with:
-          name: OreVisionX-1.21.11
-          path: dist/OreVisionX-1.21.11.jar
+          name: OreVisionX-26.2
+          path: dist/*.jar
           if-no-files-found: error
+```
