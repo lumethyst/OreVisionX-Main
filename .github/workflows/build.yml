@@ -1,3 +1,4 @@
+ẻVision
 name: Build OreVisionX
 
 on:
@@ -94,4 +95,3 @@ jobs:
           name: OreVisionX-26.2
           path: dist/*.jar
           if-no-files-found: error
-```
